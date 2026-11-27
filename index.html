@@ -15,9 +15,9 @@
 </header>
 
 <nav class="work-tabs" id="work-tabs">
-  <button class="tab active" data-work="holographic">Holographic Principle</button>
-  <button class="tab" data-work="law-without-law">Law without Law</button>
-  <button class="tab" data-work="holographic-cube">Holographic Cube</button>
+  <button class="tab active" data-work="holographic"><span class="tab-title">Holographic Principle</span><span class="tab-lang"><i>DE</i><i>EN</i></span><span class="tab-src-row"><span class="tab-src"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z"/><path d="M9 1.5v3h3"/></svg>Physical Meaning of the Holographic Principle</span><span class="tab-src"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z"/><path d="M9 1.5v3h3"/></svg>Observer Reads off a Holographic Screen</span></span></button>
+  <button class="tab " data-work="law-without-law"><span class="tab-title">Law without Law</span><span class="tab-lang"><i>DE</i><i>EN</i></span><span class="tab-src-row"><span class="tab-src"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z"/><path d="M9 1.5v3h3"/></svg>Law without Law</span></span></button>
+  <button class="tab " data-work="holographic-cube"><span class="tab-title">Holographic Cube</span><span class="tab-lang"><i>DE</i><i>EN</i></span><span class="tab-src-row"><span class="tab-src"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2C6.5 2.2 4 2.2 2.5 2.9V13c1.5-.7 4-.7 5.5.3 1.5-1 4-1 5.5-.3V2.9C12 2.2 9.5 2.2 8 3.2z"/><path d="M8 3.2v10.1"/></svg>Secret of Sankhya</span><span class="tab-src"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z"/><path d="M9 1.5v3h3"/></svg>Moolaprakriti</span></span></button>
 </nav>
 
 <main>
@@ -189,10 +189,26 @@
 </footer>
 
 <script>
+// DE/EN an die kürzere der beiden Zeilen (Titel vs. Quellen) setzen
+function placeLangTags() {
+  document.querySelectorAll('#work-tabs .tab').forEach(function (btn) {
+    var lang = btn.querySelector('.tab-lang');
+    if (!lang) return;
+    var title = btn.querySelector('.tab-title');
+    var row = btn.querySelector('.tab-src-row');
+    var tW = title ? title.offsetWidth : 0;
+    var rW = row ? row.offsetWidth : -1;
+    (rW >= 0 && rW < tW ? row : title).appendChild(lang);
+  });
+}
+placeLangTags();
+window.addEventListener('load', placeLangTags);
+
 document.getElementById('work-tabs').addEventListener('click', function (e) {
-  if (!e.target.classList.contains('tab')) return;
-  var id = e.target.dataset.work;
-  this.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t === e.target); });
+  var btn = e.target.closest('.tab');
+  if (!btn) return;
+  var id = btn.dataset.work;
+  this.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t === btn); });
   document.querySelectorAll('.work').forEach(function (w) { w.classList.toggle('active', w.id === id); });
 });
 </script>
