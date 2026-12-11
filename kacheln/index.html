@@ -4,22 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Texte &amp; Vorträge – Kacheln</title>
+<title>Lesesaal – Kacheln</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
+<div class="font-controls" role="group" aria-label="Schriftgröße anpassen">
+  <button id="font-minus" type="button" aria-label="Schrift verkleinern" title="Schrift verkleinern">A−</button>
+  <button id="font-plus" type="button" aria-label="Schrift vergrößern" title="Schrift vergrößern">A+</button>
+</div>
+
 <header class="site-header">
-  <h1>Texte &amp; Vorträge</h1>
+  <h1>Lesesaal</h1>
 </header>
 
 <nav class="tile-nav">
+<div class="nav-subkachel nav-sub-none">
+<div class="nav-chips">
 <a href="#tile-holographic" class="nav-none">The Physical Meaning of the Holographic Principle</a>
 <a href="#tile-law-without-law" class="nav-none">Law without Law</a>
 <a href="#tile-nei-kong" class="nav-none">Tʻai Chi Nei Kong</a>
 <a href="#tile-holographic-cube" class="nav-none">The Holographic Cube Structure of Fundamental Matter</a>
 <a href="#tile-bypassing" class="nav-none">Bypassing the Rendering Engine of Reality</a>
-<a href="#tile-erlebnis-vergleich" class="nav-grp-indigo">Vergleich: Quanteninformation, Tai Chi, Qigong &amp; Herz-Sutra</a>
+<a href="#tile-erlebnis-vergleich" class="nav-none">Quanteninformation, Tai Chi, Qigong &amp; Herz-Sutra</a>
+</div>
+</div>
 </nav>
 
 <main class="kacheln">
@@ -428,9 +437,9 @@
 </details>
 
 </article>
-<article class="kachel grp-indigo" id="tile-erlebnis-vergleich">
+<article class="kachel " id="tile-erlebnis-vergleich">
 <div class="badges"><span class="badge">Eigene Erfahrungen</span><span class="badge">Quanteninformation · Tai Chi · Herz-Sutra</span></div>
-<h2>Vergleich: Quanteninformation, Tai Chi, Qigong &amp; Herz-Sutra <span class="byline">~ Gelesen durch eigene Erfahrungen: 2D · Alles aus Nichts · Magnetische Sphäre ~</span></h2>
+<h2>Quanteninformation, Tai Chi, Qigong &amp; Herz-Sutra <span class="byline">~ Gelesen durch eigene Erfahrungen: 2D · Alles aus Nichts · Magnetische Sphäre ~</span></h2>
 
 <div class="abstract">
   <p>Dieser englischsprachige Vortrag verbindet die beiden Themenkreise dieser Seiten: Quanteninformation auf der einen, die Lehren von Tai Chi, Zhineng Qigong und dem Herz-Sutra auf der anderen – verlesen durch die eigenen Erfahrungen: das 2D-Erlebnis, „Alles aus Nichts" und die magnetische Abstoßungssphäre. Zwei Sprachen des Wirkens, ein Erleben.</p>
@@ -519,6 +528,24 @@ document.querySelectorAll('.kachel').forEach(function (kachel) {
     ? kachel.querySelector('.badges').appendChild(btn)
     : kachel.insertBefore(btn, kachel.querySelector('.lang-subtabs') || kachel.firstElementChild.nextSibling);
 });
+
+// Schriftgröße: A− / A+ (Stufen, in localStorage gemerkt)
+(function () {
+  var STEPS = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6];
+  var KEY = 'font-scale-step';
+  var minus = document.getElementById('font-minus');
+  var plus = document.getElementById('font-plus');
+  var i = parseInt(localStorage.getItem(KEY), 10);
+  if (isNaN(i) || i < 0 || i >= STEPS.length) i = 2;
+  function apply() {
+    document.documentElement.style.fontSize = (STEPS[i] * 100) + '%';
+    minus.disabled = (i === 0);
+    plus.disabled = (i === STEPS.length - 1);
+  }
+  minus.addEventListener('click', function () { if (i > 0) { i--; apply(); try { localStorage.setItem(KEY, i); } catch (e) {} } });
+  plus.addEventListener('click', function () { if (i < STEPS.length - 1) { i++; apply(); try { localStorage.setItem(KEY, i); } catch (e) {} } });
+  apply();
+})();
 
 
 </script>

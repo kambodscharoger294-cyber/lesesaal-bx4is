@@ -9,6 +9,11 @@
 </head>
 <body>
 
+<div class="font-controls" role="group" aria-label="Schriftgröße anpassen">
+  <button id="font-minus" type="button" aria-label="Schrift verkleinern" title="Schrift verkleinern">A−</button>
+  <button id="font-plus" type="button" aria-label="Schrift vergrößern" title="Schrift vergrößern">A+</button>
+</div>
+
 <header class="site-header">
   <h1>Lesesaal</h1>
   <p class="subtitle">Private Lese- und Hörproben.</p>
@@ -434,6 +439,24 @@ document.getElementById('work-tabs').addEventListener('click', function (e) {
   this.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t === btn); });
   document.querySelectorAll('.work').forEach(function (w) { w.classList.toggle('active', w.id === id); });
 });
+
+// Schriftgröße: A− / A+ (Stufen, in localStorage gemerkt)
+(function () {
+  var STEPS = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6];
+  var KEY = 'font-scale-step';
+  var minus = document.getElementById('font-minus');
+  var plus = document.getElementById('font-plus');
+  var i = parseInt(localStorage.getItem(KEY), 10);
+  if (isNaN(i) || i < 0 || i >= STEPS.length) i = 2;
+  function apply() {
+    document.documentElement.style.fontSize = (STEPS[i] * 100) + '%';
+    minus.disabled = (i === 0);
+    plus.disabled = (i === STEPS.length - 1);
+  }
+  minus.addEventListener('click', function () { if (i > 0) { i--; apply(); try { localStorage.setItem(KEY, i); } catch (e) {} } });
+  plus.addEventListener('click', function () { if (i < STEPS.length - 1) { i++; apply(); try { localStorage.setItem(KEY, i); } catch (e) {} } });
+  apply();
+})();
 </script>
 
 </body>

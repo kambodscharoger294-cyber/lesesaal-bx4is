@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Erzeugt index.html (Kachel-Version) aus dem Original /Users/waswer/dokumente-site/index.html.
+"""Erzeugt index.html (Kachel-Version) aus dem Original /Users/waswer/lesesaal-bx4is/index.html.
 
 Jede Tab-Sektion wird eine self-contained Kachel:
   - Abstract, Audio-Karten, PDF-Viewer, Infografiken, Quellen bleiben unverändert
@@ -45,9 +45,13 @@ tab_order = list(dict.fromkeys(re.findall(r'data-work="([^"]+)"', src)))
 EXTRA_META = {
     "erlebnis-vergleich": {
         "chips": ["Eigene Erfahrungen", "Quanteninformation · Tai Chi · Herz-Sutra"],
-        "group": "grp-indigo",
+        "group": "",
     },
 }
+
+# ---------- 1c. Ausgeblendete Kacheln ----------
+# Diese Werke werden in der Kachel-UI nicht angezeigt (Kachel + Navi-Link)
+HIDDEN_TILES = set()
 
 # ---------- 2. Sektionen aus <main> ----------
 main = src[src.index("<main>") + len("<main>"): src.index("</main>")]
@@ -68,11 +72,47 @@ for wid, meta in EXTRA_META.items():
     else:
         print(f"WARNUNG: {f} fehlt")
 
+tab_order = [w for w in tab_order if w not in HIDDEN_TILES]
+
+# Gruppend-Übersteuerung: Werk in anderen Block legen (Farbe + Navi)
+GROUP_OVERRIDE = {}
+for _w, _g in GROUP_OVERRIDE.items():
+    GROUPS[_w] = _g
+
 
 DIV_RE = re.compile(r'<div\b[^>]*>|</div>')
 PANEL_RE = re.compile(r'<div class="lang-panel(?: active)?" data-lang="(\w+)">')
 
 INHALT_LABEL = {"de": "Inhalt anzeigen", "en": "Show contents"}
+
+
+def extract_top_level_sources(html: str):
+    """Entfernt Sektions-Quellenbloecke (ausserhalb der Sprachbloecke) und
+    liefert sie als String zurueck (leer, wenn keine gefunden)."""
+    out = []
+    i = 0
+    found = ""
+    while i < len(html):
+        m = re.search(r'<div class="sources">', html[i:])
+        if not m:
+            out.append(html[i:])
+            break
+        start = i + m.start()
+        out.append(html[i:start])
+        # passendes </div> per Tiefe suchen
+        depth = 0
+        end = len(html)
+        for t in DIV_RE.finditer(html, start):
+            if t.group(0).startswith("<div"):
+                depth += 1
+            else:
+                depth -= 1
+                if depth == 0:
+                    end = t.end()
+                    break
+        found += html[start:end] + "\n"
+        i = end
+    return "".join(out), found
 
 
 def wrap_inhalt(block_html: str, lang: str) -> str:
@@ -145,6 +185,20 @@ def rebuild_section(section_html: str, wid: str) -> str:
     parts = split_lang_blocks(s)
     blocks = [(lang, html) for kind, lang, html in parts if kind == "block"]
 
+    # c0) Quellen, die hinter den Sprachblöcken auf Sektionsebene liegen,
+    #     in jeden Sprachblock uebernehmen, damit sie hinter "Inhalt anzeigen"
+    #     landen (wie bei den anderen Kacheln)
+    shared_sources = ""
+    if blocks:
+        fixed_parts = []
+        for kind, lang, html in parts:
+            if kind == "text":
+                html, found = extract_top_level_sources(html)
+                if found:
+                    shared_sources += found
+            fixed_parts.append((kind, lang, html))
+        parts = fixed_parts
+
     multi = len(blocks) > 1
     if multi:
         # Deutsch zuerst, als Standard aktiv
@@ -159,6 +213,11 @@ def rebuild_section(section_html: str, wid: str) -> str:
             html = re.sub(r'^\s*<div class="lang-panel(?: active)?" data-lang="\w+">',
                           f'<div class="lang-block lang-{lang}{active}" data-lang="{lang}">',
                           html, count=1)
+            if shared_sources:
+                # Quellen vor das schliessende </div> des Sprachblocks setzen
+                stripped = html.rstrip()
+                idx = stripped.rfind("</div>")
+                html = stripped[:idx] + shared_sources + stripped[idx:]
             html = wrap_inhalt(html, lang)
             out.append(html)
     s = "".join(out)
@@ -194,16 +253,47 @@ missing = [w for w in tab_order if w not in sections]
 if missing:
     print("WARNUNG, keine Sektion gefunden für:", missing)
 
-# ---------- 3. Sprungnavi ----------
-nav_items = []
-for wid in tab_order:
+# ---------- 3. Sprungnavi (nach Gruppen sortiert: Physik, Buddhismus, Tai Chi) ----------
+# Links, die innerhalb ihres Naviblocks nach hinten rücken
+NAV_TAIL = set()
+
+def group_rank(wid):
+    g = GROUPS.get(wid, "")
+    if g == "grp-a":
+        return 0      # Physik-Papers
+    if g == "":
+        return 1      # Buddhismus / Quelltexte
+    return 2          # Tai Chi & Qigong
+
+# Gezielte Positionen innerhalb des eigenen Naviblocks (1-basiert)
+NAV_POSITION = {}
+
+nav_order = [w for w in tab_order if w in sections]  # Kacheln bleiben unsortiert
+nav_order = sorted(nav_order, key=lambda w: (group_rank(w), 1 if w in NAV_TAIL else 0))
+
+# Positionswünsche anwenden: Element aus dem Block nehmen, an neuer Stelle einfuegen
+for wid, pos in sorted(NAV_POSITION.items(), key=lambda kv: -kv[1]):   # absteigend: Einschieben verschiebt niedrigere Positionen nicht
+    if wid not in nav_order:
+        continue
+    nav_order.remove(wid)
+    g = group_rank(wid)
+    start = next(i for i, w in enumerate(nav_order) if group_rank(w) == g)
+    nav_order.insert(start + pos - 1, wid)
+
+nav_blocks = {0: [], 1: [], 2: []}   # 0=Physik, 1=Buddhismus, 2=Tai Chi
+for wid in nav_order:
     if wid not in sections:
         continue
     title_m = re.search(r"<h2>(.*?)</h2>", sections[wid], re.S)
     title = title_m.group(1) if title_m else wid
     title = re.sub(r"<span[^>]*>.*?</span>", "", title, flags=re.S).strip()
-    nav_items.append(f'<a href="#tile-{wid}" class="nav-{GROUPS.get(wid) or "none"}">{title}</a>')
-tile_nav = "\n".join(nav_items)
+    blk = group_rank(wid)
+    nav_blocks[blk].append(f'<a href="#tile-{wid}" class="nav-{GROUPS.get(wid) or "none"}">{title}</a>')
+tile_nav = "\n".join(
+    '<div class="nav-subkachel nav-sub-' + {0: 'a', 1: 'none', 2: 'indigo'}[blk] + '">\n'
+    + '<div class="nav-chips">\n' + "\n".join(items) + '\n</div>\n</div>'
+    for blk, items in nav_blocks.items() if items
+)
 
 # ---------- 4. Subtab-Logik ----------
 subtab_js = """
@@ -253,6 +343,24 @@ document.querySelectorAll('.kachel').forEach(function (kachel) {
     : kachel.insertBefore(btn, kachel.querySelector('.lang-subtabs') || kachel.firstElementChild.nextSibling);
 });
 
+// Schriftgröße: A− / A+ (Stufen, in localStorage gemerkt)
+(function () {
+  var STEPS = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6];
+  var KEY = 'font-scale-step';
+  var minus = document.getElementById('font-minus');
+  var plus = document.getElementById('font-plus');
+  var i = parseInt(localStorage.getItem(KEY), 10);
+  if (isNaN(i) || i < 0 || i >= STEPS.length) i = 2;
+  function apply() {
+    document.documentElement.style.fontSize = (STEPS[i] * 100) + '%';
+    minus.disabled = (i === 0);
+    plus.disabled = (i === STEPS.length - 1);
+  }
+  minus.addEventListener('click', function () { if (i > 0) { i--; apply(); try { localStorage.setItem(KEY, i); } catch (e) {} } });
+  plus.addEventListener('click', function () { if (i < STEPS.length - 1) { i++; apply(); try { localStorage.setItem(KEY, i); } catch (e) {} } });
+  apply();
+})();
+
 """
 
 html = f"""<!DOCTYPE html>
@@ -261,13 +369,18 @@ html = f"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Texte &amp; Vorträge – Kacheln</title>
+<title>Lesesaal – Kacheln</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
+<div class="font-controls" role="group" aria-label="Schriftgröße anpassen">
+  <button id="font-minus" type="button" aria-label="Schrift verkleinern" title="Schrift verkleinern">A−</button>
+  <button id="font-plus" type="button" aria-label="Schrift vergrößern" title="Schrift vergrößern">A+</button>
+</div>
+
 <header class="site-header">
-  <h1>Texte &amp; Vorträge</h1>
+  <h1>Lesesaal</h1>
 </header>
 
 <nav class="tile-nav">
